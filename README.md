@@ -2,7 +2,7 @@
 
 A professional forex trade journal built for serious traders. Track your trades, monitor your P&L, analyse your performance, and manage your risk — all in one clean interface.
 
-Live at: **[your-link-here.vercel.app]**
+Live at: **[your-link-here.vercel.app](https://sage-v2-journal.vercel.app/)**
 
 ---
 
