@@ -1,0 +1,1505 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>SAGE V2 — Trade Journal</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #09070f;
+  --surface: #110d1c;
+  --surface2: #180f28;
+  --surface3: #1e1535;
+  --border: #2a1f40;
+  --border2: #3d2860;
+  --accent: #b47fff;
+  --accent-bright: #d4a8ff;
+  --accent-dim: rgba(180,127,255,0.15);
+  --accent2: #ff4d6d;
+  --accent3: #ffd166;
+  --green: #00e5a0;
+  --text: #f0ecff;
+  --text2: #c8b8f0;
+  --muted: #4a3d6a;
+  --muted2: #9080b8;
+}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;overflow:hidden;}
+body{background:var(--bg);color:var(--text);font-family:'Syne',sans-serif;display:flex;flex-direction:column;}
+
+/* ── NOISE OVERLAY ── */
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.03'/%3E%3C/svg%3E");pointer-events:none;z-index:0;opacity:0.4;}
+
+/* ── GLOW ── */
+.glow-orb{position:fixed;border-radius:50%;pointer-events:none;z-index:0;}
+.glow-orb.top{top:-200px;right:-100px;width:600px;height:600px;background:radial-gradient(circle,rgba(140,60,255,0.08) 0%,transparent 70%);}
+.glow-orb.bot{bottom:-150px;left:-100px;width:500px;height:500px;background:radial-gradient(circle,rgba(100,30,200,0.06) 0%,transparent 70%);}
+
+/* ── SETUP SCREEN ── */
+#setupScreen{position:fixed;inset:0;background:var(--bg);z-index:200;display:flex;align-items:center;justify-content:center;padding:24px;}
+#setupScreen.hidden{display:none;}
+.setup-box{width:100%;max-width:480px;background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:40px 36px;position:relative;z-index:1;}
+.setup-logo{font-size:32px;font-weight:800;letter-spacing:-1px;margin-bottom:4px;}
+.setup-logo span{color:var(--accent);}
+.setup-sub{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);letter-spacing:2px;text-transform:uppercase;margin-bottom:32px;}
+.setup-step{display:none;}
+.setup-step.active{display:block;}
+.setup-step-title{font-size:20px;font-weight:800;margin-bottom:6px;}
+.setup-step-title span{color:var(--accent);}
+.setup-step-desc{font-size:13px;color:var(--muted2);margin-bottom:24px;line-height:1.6;}
+.s-field{margin-bottom:18px;}
+.s-field label{display:block;font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);letter-spacing:1px;margin-bottom:8px;text-transform:uppercase;}
+.s-field input,.s-field select,.s-field textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:15px;font-family:'Syne',sans-serif;font-weight:600;padding:13px 16px;outline:none;transition:border-color 0.2s,box-shadow 0.2s;}
+.s-field input:focus,.s-field select:focus,.s-field textarea:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(180,127,255,0.12);}
+.s-field input::placeholder{color:var(--muted);font-weight:400;}
+.s-field select option{background:var(--surface2);}
+.s-field textarea{resize:none;min-height:80px;font-size:13px;}
+.s-row{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.avatar-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-top:4px;}
+.avatar-opt{width:100%;aspect-ratio:1;background:var(--surface2);border:2px solid var(--border);border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:22px;cursor:pointer;transition:all 0.15s;}
+.avatar-opt:hover,.avatar-opt.sel{border-color:var(--accent);background:rgba(180,127,255,0.1);transform:scale(1.05);}
+.goal-chips{display:flex;flex-wrap:wrap;gap:8px;margin-top:4px;}
+.goal-chip{background:var(--surface2);border:1px solid var(--border);color:var(--muted2);font-size:12px;font-family:'Space Mono',monospace;padding:6px 12px;border-radius:6px;cursor:pointer;transition:all 0.15s;}
+.goal-chip:hover,.goal-chip.sel{border-color:var(--accent);color:var(--accent);background:rgba(180,127,255,0.08);}
+.setup-nav{display:flex;gap:10px;margin-top:28px;}
+.setup-nav .btn{flex:1;padding:14px;font-size:14px;font-weight:800;}
+.setup-dots{display:flex;gap:6px;justify-content:center;margin-bottom:28px;}
+.setup-dot{width:8px;height:8px;border-radius:50%;background:var(--border);transition:all 0.3s;}
+.setup-dot.active{background:var(--accent);width:24px;border-radius:4px;}
+.setup-dot.done{background:var(--muted);}
+
+/* ── LAYOUT ── */
+#app{display:flex;flex-direction:column;height:100%;position:relative;z-index:1;overflow:hidden;}
+#app.hidden{display:none;}
+
+/* ── TOPBAR ── */
+.topbar{display:flex;align-items:center;padding:0 20px;height:60px;border-bottom:1px solid var(--border);background:rgba(9,7,15,0.8);backdrop-filter:blur(12px);flex-shrink:0;gap:16px;}
+.topbar-logo{font-size:18px;font-weight:800;letter-spacing:-0.5px;white-space:nowrap;}
+.topbar-logo span{color:var(--accent);}
+.topbar-center{flex:1;display:flex;justify-content:center;}
+.nav-tabs{display:flex;gap:2px;background:var(--surface);border:1px solid var(--border);border-radius:8px;padding:3px;}
+.nav-tab{padding:6px 14px;border-radius:6px;font-size:11px;font-weight:700;font-family:'Space Mono',monospace;letter-spacing:1px;cursor:pointer;color:var(--muted2);transition:all 0.2s;text-transform:uppercase;white-space:nowrap;}
+.nav-tab.active{background:linear-gradient(135deg,#b47fff,#7c3aed);color:#fff;}
+.nav-tab:hover:not(.active){color:var(--accent);}
+.topbar-right{display:flex;align-items:center;gap:10px;}
+.profile-chip{display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:5px 14px 5px 5px;cursor:pointer;transition:border-color 0.2s;}
+.profile-chip:hover{border-color:var(--border2);}
+.profile-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,#b47fff,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:14px;}
+.profile-name{font-size:12px;font-weight:700;color:var(--text2);}
+.sync-pill{display:flex;align-items:center;gap:6px;background:var(--surface);border:1px solid var(--border);border-radius:100px;padding:6px 12px;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1px;}
+.sync-dot{width:7px;height:7px;border-radius:50%;background:var(--muted);}
+.sync-dot.live{background:var(--green);box-shadow:0 0 8px rgba(0,229,160,0.6);animation:pulse 2s infinite;}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:0.4}}
+
+/* ── MAIN SCROLL ── */
+.main-scroll{flex:1;overflow-y:auto;overflow-x:hidden;padding:24px 20px;}
+.main-scroll::-webkit-scrollbar{width:4px;}
+.main-scroll::-webkit-scrollbar-track{background:transparent;}
+.main-scroll::-webkit-scrollbar-thumb{background:var(--border2);border-radius:2px;}
+
+/* ── PANELS ── */
+.panel{display:none;animation:fadeIn 0.2s ease;}
+.panel.active{display:block;}
+@keyframes fadeIn{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:translateY(0)}}
+
+/* ── DASHBOARD ── */
+.dash-hero{background:linear-gradient(135deg,rgba(140,60,255,0.12),rgba(100,30,200,0.06));border:1px solid var(--border2);border-radius:16px;padding:28px;margin-bottom:20px;position:relative;overflow:hidden;}
+.dash-hero::after{content:'';position:absolute;top:-30px;right:-30px;width:200px;height:200px;background:radial-gradient(circle,rgba(180,127,255,0.15) 0%,transparent 70%);pointer-events:none;}
+.dash-hero-top{display:flex;align-items:flex-start;justify-content:space-between;flex-wrap:wrap;gap:12px;}
+.dash-greeting{font-size:clamp(18px,3vw,26px);font-weight:800;letter-spacing:-0.5px;}
+.dash-greeting span{color:var(--accent);}
+.dash-date{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);margin-top:4px;letter-spacing:1px;}
+.capital-display{text-align:right;}
+.capital-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:2px;text-transform:uppercase;margin-bottom:4px;}
+.capital-value{font-size:28px;font-weight:800;color:var(--accent-bright);letter-spacing:-1px;}
+.capital-change{font-family:'Space Mono',monospace;font-size:12px;margin-top:2px;}
+.capital-change.up{color:var(--green);}
+.capital-change.down{color:var(--accent2);}
+
+.stats-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:12px;margin-bottom:20px;}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:16px;transition:border-color 0.2s,transform 0.15s;}
+.stat-card:hover{border-color:var(--border2);transform:translateY(-1px);}
+.stat-label{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);margin-bottom:6px;}
+.stat-value{font-size:22px;font-weight:800;letter-spacing:-0.5px;}
+.stat-value.up{color:var(--green);}
+.stat-value.dn{color:var(--accent2);}
+.stat-value.pu{color:var(--accent);}
+.stat-sub{font-size:11px;color:var(--muted);margin-top:3px;font-family:'Space Mono',monospace;}
+
+/* GOAL PROGRESS */
+.goal-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px;}
+.goal-card-top{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;}
+.goal-title{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);}
+.goal-pct{font-size:20px;font-weight:800;color:var(--accent);}
+.goal-bar-track{height:8px;background:var(--border);border-radius:100px;overflow:hidden;}
+.goal-bar-fill{height:100%;border-radius:100px;background:linear-gradient(90deg,#7c3aed,#b47fff);transition:width 0.8s cubic-bezier(0.4,0,0.2,1);}
+.goal-meta{display:flex;justify-content:space-between;margin-top:8px;font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);}
+
+/* CHART */
+.chart-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;margin-bottom:20px;}
+.chart-header{display:flex;justify-content:space-between;align-items:center;margin-bottom:16px;}
+.chart-title{font-family:'Space Mono',monospace;font-size:11px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);}
+.chart-bars{display:flex;align-items:flex-end;gap:5px;height:100px;}
+.cbar-wrap{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;height:100%;justify-content:flex-end;}
+.cbar{width:100%;border-radius:3px 3px 0 0;min-height:3px;transition:opacity 0.2s;cursor:pointer;}
+.cbar:hover{opacity:0.75;}
+.cbar.pos{background:linear-gradient(to top,rgba(0,229,160,0.25),rgba(0,229,160,0.65));}
+.cbar.neg{background:linear-gradient(to top,rgba(255,77,109,0.25),rgba(255,77,109,0.65));}
+.cbar-label{font-family:'Space Mono',monospace;font-size:8px;color:var(--muted);text-align:center;}
+
+/* ── TRADE LOG ── */
+.log-header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px;}
+.log-title{font-size:16px;font-weight:800;}
+.log-controls{display:flex;gap:8px;flex-wrap:wrap;align-items:center;}
+.ctrl-input{background:var(--surface);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Space Mono',monospace;font-size:12px;padding:8px 12px;outline:none;transition:border-color 0.2s;}
+.ctrl-input:focus{border-color:var(--accent);}
+.ctrl-input::placeholder{color:var(--muted);}
+select.ctrl-input{-webkit-appearance:none;}
+
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:12px;overflow:hidden;}
+table{width:100%;border-collapse:collapse;}
+thead th{padding:11px 14px;text-align:left;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1.5px;text-transform:uppercase;color:var(--muted2);border-bottom:1px solid var(--border);background:var(--surface2);white-space:nowrap;}
+tbody tr{border-bottom:1px solid rgba(42,31,64,0.5);transition:background 0.15s;cursor:pointer;}
+tbody tr:hover{background:rgba(180,127,255,0.04);}
+tbody tr:last-child{border-bottom:none;}
+td{padding:13px 14px;font-size:13px;white-space:nowrap;}
+td.mono{font-family:'Space Mono',monospace;font-size:12px;color:var(--muted2);}
+
+.pair-badge{display:inline-flex;align-items:center;background:var(--surface2);border:1px solid var(--border);border-radius:6px;padding:3px 9px;font-family:'Space Mono',monospace;font-size:11px;font-weight:700;color:var(--accent-bright);}
+.dir-badge{display:inline-block;border-radius:4px;padding:3px 8px;font-family:'Space Mono',monospace;font-size:10px;font-weight:700;letter-spacing:1px;}
+.dir-badge.buy{background:rgba(0,229,160,0.1);color:var(--green);border:1px solid rgba(0,229,160,0.2);}
+.dir-badge.sell{background:rgba(255,77,109,0.1);color:var(--accent2);border:1px solid rgba(255,77,109,0.2);}
+.pnl-pos{color:var(--green);font-weight:700;font-family:'Space Mono',monospace;}
+.pnl-neg{color:var(--accent2);font-weight:700;font-family:'Space Mono',monospace;}
+.pnl-zero{color:var(--muted2);font-family:'Space Mono',monospace;}
+.status-badge{display:inline-block;border-radius:4px;padding:3px 8px;font-family:'Space Mono',monospace;font-size:10px;letter-spacing:1px;}
+.status-badge.open{background:rgba(180,127,255,0.1);color:var(--accent);border:1px solid rgba(180,127,255,0.25);}
+.status-badge.closed{background:rgba(255,255,255,0.04);color:var(--muted2);border:1px solid var(--border);}
+.status-badge.live{background:rgba(0,229,160,0.1);color:var(--green);border:1px solid rgba(0,229,160,0.25);}
+
+.empty-state{text-align:center;padding:52px 20px;color:var(--muted);font-family:'Space Mono',monospace;font-size:12px;}
+.empty-state .icon{font-size:32px;margin-bottom:12px;opacity:0.25;display:block;}
+
+/* ── ANALYTICS ── */
+.analytics-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:600px){.analytics-grid{grid-template-columns:1fr;}}
+.a-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:20px;}
+.a-card-title{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);margin-bottom:14px;}
+.a-card-title .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:7px;vertical-align:middle;}
+.a-row{display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid rgba(42,31,64,0.5);}
+.a-row:last-child{border-bottom:none;}
+.a-row-label{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);}
+.a-row-val{font-size:13px;font-weight:700;}
+
+/* ── PROFILE PANEL ── */
+.profile-hero{background:linear-gradient(135deg,rgba(140,60,255,0.1),rgba(80,20,160,0.05));border:1px solid var(--border2);border-radius:16px;padding:28px;margin-bottom:20px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;}
+.profile-big-avatar{width:72px;height:72px;border-radius:50%;background:linear-gradient(135deg,#b47fff,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:32px;flex-shrink:0;border:2px solid rgba(180,127,255,0.3);}
+.profile-info h2{font-size:22px;font-weight:800;letter-spacing:-0.5px;}
+.profile-info h2 span{color:var(--accent);}
+.profile-info p{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);margin-top:4px;letter-spacing:1px;}
+.profile-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px;}
+.ptag{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:3px 8px;font-family:'Space Mono',monospace;font-size:10px;color:var(--accent);letter-spacing:0.5px;}
+.profile-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:600px){.profile-grid{grid-template-columns:1fr;}}
+.p-edit-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px;}
+.p-edit-title{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);margin-bottom:16px;}
+.p-field{margin-bottom:14px;}
+.p-field label{display:block;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1px;text-transform:uppercase;margin-bottom:7px;}
+.p-field input,.p-field select,.p-field textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:'Syne',sans-serif;font-weight:600;padding:10px 13px;outline:none;transition:border-color 0.2s;}
+.p-field input:focus,.p-field select:focus,.p-field textarea:focus{border-color:var(--accent);}
+.p-field input::placeholder{color:var(--muted);font-weight:400;}
+.p-field select option{background:var(--surface2);}
+.p-field textarea{resize:none;font-size:13px;min-height:70px;}
+.p-row{display:grid;grid-template-columns:1fr 1fr;gap:10px;}
+
+/* ── SYNC PANEL ── */
+.sync-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;}
+@media(max-width:600px){.sync-grid{grid-template-columns:1fr;}}
+.sync-card{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:22px;}
+.sync-card-title{font-family:'Space Mono',monospace;font-size:10px;letter-spacing:2px;text-transform:uppercase;color:var(--muted2);margin-bottom:16px;}
+.sync-card-title .dot{display:inline-block;width:5px;height:5px;border-radius:50%;background:var(--accent);margin-right:7px;vertical-align:middle;}
+.step-list{list-style:none;counter-reset:steps;}
+.step-list li{counter-increment:steps;padding:11px 0;border-bottom:1px solid rgba(42,31,64,0.5);display:flex;gap:12px;align-items:flex-start;font-size:12px;color:var(--muted2);line-height:1.55;}
+.step-list li:last-child{border-bottom:none;}
+.step-list li::before{content:counter(steps);min-width:22px;height:22px;background:rgba(180,127,255,0.12);border:1px solid rgba(180,127,255,0.25);border-radius:50%;display:flex;align-items:center;justify-content:center;font-family:'Space Mono',monospace;font-size:10px;font-weight:700;color:var(--accent);flex-shrink:0;}
+.step-list li strong{color:var(--text);}
+.code-pill{background:var(--surface2);border:1px solid var(--border);border-radius:4px;padding:2px 6px;font-family:'Space Mono',monospace;font-size:10px;color:var(--accent-bright);}
+.alert-box{border-radius:8px;padding:12px 14px;font-family:'Space Mono',monospace;font-size:11px;line-height:1.6;margin-top:12px;}
+.alert-box.warn{background:rgba(255,209,102,0.05);border:1px solid rgba(255,209,102,0.2);color:rgba(255,209,102,0.8);}
+.alert-box.ok{background:rgba(0,229,160,0.05);border:1px solid rgba(0,229,160,0.2);color:rgba(0,229,160,0.8);}
+.alert-box.info{background:rgba(180,127,255,0.05);border:1px solid rgba(180,127,255,0.2);color:rgba(180,127,255,0.8);}
+
+/* ── BUTTONS ── */
+.btn{background:linear-gradient(135deg,#b47fff,#7c3aed);color:#fff;border:none;border-radius:8px;padding:10px 18px;font-size:13px;font-weight:700;font-family:'Syne',sans-serif;cursor:pointer;transition:all 0.2s;letter-spacing:0.5px;}
+.btn:hover{transform:translateY(-1px);box-shadow:0 6px 20px rgba(140,80,255,0.3);}
+.btn:active{transform:translateY(0);}
+.btn.sm{padding:7px 14px;font-size:12px;}
+.btn.outline{background:transparent;border:1px solid var(--border);color:var(--muted2);}
+.btn.outline:hover{border-color:var(--accent);color:var(--accent);box-shadow:none;}
+.btn.danger{background:linear-gradient(135deg,#ff4d6d,#c0392b);}
+.btn.green{background:linear-gradient(135deg,#00e5a0,#00b377);}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(9,7,15,0.88);z-index:300;align-items:center;justify-content:center;backdrop-filter:blur(6px);padding:16px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:16px;padding:28px;width:100%;max-width:500px;max-height:92vh;overflow-y:auto;position:relative;animation:slideUp 0.2s ease;}
+@keyframes slideUp{from{opacity:0;transform:translateY(16px)}to{opacity:1;transform:translateY(0)}}
+.modal-title{font-size:17px;font-weight:800;margin-bottom:20px;}
+.modal-title span{color:var(--accent);}
+.modal-close{position:absolute;top:18px;right:18px;background:none;border:none;color:var(--muted2);font-size:18px;cursor:pointer;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:6px;}
+.modal-close:hover{background:var(--surface2);color:var(--text);}
+.m-row{display:grid;grid-template-columns:1fr 1fr;gap:12px;}
+.m-field{margin-bottom:14px;}
+.m-field label{display:block;font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1px;text-transform:uppercase;margin-bottom:7px;}
+.m-field input,.m-field select,.m-field textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:'Syne',sans-serif;font-weight:600;padding:10px 13px;outline:none;transition:border-color 0.2s;}
+.m-field input:focus,.m-field select:focus{border-color:var(--accent);}
+.m-field input::placeholder{color:var(--muted);font-weight:400;}
+.m-field select option{background:var(--surface2);}
+.m-field textarea{resize:none;min-height:70px;font-size:13px;}
+.modal-footer{display:flex;gap:10px;margin-top:20px;}
+.modal-footer .btn{flex:1;padding:12px;font-size:14px;}
+
+/* ── DRAWER ── */
+.drawer{display:none;position:fixed;right:0;top:0;bottom:0;width:360px;background:var(--surface);border-left:1px solid var(--border);z-index:250;padding:28px 22px;overflow-y:auto;animation:drawerIn 0.2s ease;}
+.drawer.open{display:block;}
+@keyframes drawerIn{from{transform:translateX(100%)}to{transform:translateX(0)}}
+.drawer-close{position:absolute;top:18px;right:18px;background:none;border:none;color:var(--muted2);font-size:18px;cursor:pointer;width:30px;height:30px;display:flex;align-items:center;justify-content:center;border-radius:6px;}
+.drawer-close:hover{background:var(--surface2);color:var(--text);}
+.drawer-title{font-size:20px;font-weight:800;letter-spacing:-0.5px;}
+.drawer-sub{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);margin-top:4px;letter-spacing:1px;margin-bottom:20px;}
+.d-divider{height:1px;background:var(--border);margin:14px 0;}
+.d-row{display:flex;justify-content:space-between;align-items:center;padding:7px 0;}
+.d-label{font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);}
+.d-val{font-size:13px;font-weight:700;}
+.tag-wrap{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px;}
+.dtag{background:var(--surface2);border:1px solid var(--border);color:var(--muted2);font-size:11px;font-family:'Space Mono',monospace;padding:4px 9px;border-radius:4px;cursor:pointer;transition:all 0.15s;}
+.dtag:hover,.dtag.on{border-color:var(--accent);color:var(--accent);background:rgba(180,127,255,0.08);}
+.emo-row{display:flex;gap:7px;margin-top:8px;}
+.emo-btn{flex:1;background:var(--surface2);border:2px solid var(--border);border-radius:8px;padding:7px 4px;text-align:center;cursor:pointer;font-size:16px;transition:all 0.15s;}
+.emo-btn:hover,.emo-btn.on{border-color:var(--accent);background:rgba(180,127,255,0.1);transform:scale(1.06);}
+.d-note-label{font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1px;text-transform:uppercase;display:block;margin-bottom:7px;margin-top:14px;}
+.d-textarea{width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-family:'Syne',sans-serif;font-size:13px;padding:10px;outline:none;resize:vertical;min-height:90px;transition:border-color 0.2s;}
+.d-textarea:focus{border-color:var(--accent);}
+
+@media(max-width:640px){
+  .topbar{padding:0 12px;}
+  .topbar-center{display:none;}
+  .nav-tabs-mobile{display:flex;}
+  .main-scroll{padding:16px 12px;}
+  .drawer{width:100%;}
+  .m-row{grid-template-columns:1fr;}
+  .s-row{grid-template-columns:1fr;}
+  .analytics-grid{grid-template-columns:1fr;}
+  .profile-grid{grid-template-columns:1fr;}
+  .sync-grid{grid-template-columns:1fr;}
+}
+
+/* MOBILE BOTTOM NAV */
+.mobile-nav{display:none;background:var(--surface);border-top:1px solid var(--border);padding:8px 0 12px;flex-shrink:0;}
+.mobile-nav-inner{display:flex;justify-content:space-around;}
+.mnav-item{display:flex;flex-direction:column;align-items:center;gap:3px;cursor:pointer;padding:4px 12px;border-radius:8px;transition:background 0.15s;}
+.mnav-item .icon{font-size:20px;line-height:1;}
+.mnav-item .label{font-family:'Space Mono',monospace;font-size:9px;color:var(--muted2);letter-spacing:0.5px;text-transform:uppercase;}
+.mnav-item.active .label{color:var(--accent);}
+.mnav-item.active .icon{filter:drop-shadow(0 0 4px rgba(180,127,255,0.6));}
+@media(max-width:640px){
+  .mobile-nav{display:block;}
+  .topbar-center{display:none!important;}
+}
+</style>
+</head>
+<body>
+<div class="glow-orb top"></div>
+<div class="glow-orb bot"></div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  SETUP SCREEN                                   -->
+<!-- ═══════════════════════════════════════════════ -->
+<div id="setupScreen">
+  <div class="setup-box">
+    <div class="setup-logo">SAGE <span>V2</span></div>
+    <div class="setup-sub">Trade Journal · Setup</div>
+
+    <div class="setup-dots">
+      <div class="setup-dot active" id="dot0"></div>
+      <div class="setup-dot" id="dot1"></div>
+      <div class="setup-dot" id="dot2"></div>
+      <div class="setup-dot" id="dot3"></div>
+    </div>
+
+    <!-- Step 0: Welcome / Name -->
+    <div class="setup-step active" id="step0">
+      <div class="setup-step-title">Welcome, <span>Trader</span></div>
+      <div class="setup-step-desc">Let's set up your profile. This takes 60 seconds.</div>
+      <div class="s-field">
+        <label>Your Name</label>
+        <input type="text" id="su_name" placeholder="e.g. Alex" maxlength="30">
+      </div>
+      <div class="s-field">
+        <label>Choose Your Avatar</label>
+        <div class="avatar-grid" id="avatarGrid">
+          🦅 🐉 🦁 🐺 🦊 🐻 🦋 🌙 ⚡ 🔱 💎 🎯
+        </div>
+      </div>
+      <div class="s-field">
+        <label>Trading Style</label>
+        <select id="su_style">
+          <option value="">Select style...</option>
+          <option value="Scalper">Scalper</option>
+          <option value="Day Trader">Day Trader</option>
+          <option value="Swing Trader">Swing Trader</option>
+          <option value="Position Trader">Position Trader</option>
+          <option value="News Trader">News Trader</option>
+        </select>
+      </div>
+    </div>
+      <div class="s-field">
+        <label>PIN (optional — protects your profile)</label>
+        <input type="password" id="su_pin" placeholder="Leave blank for no PIN" maxlength="6">
+      </div>
+
+    <!-- Step 1: Capital -->
+    <div class="setup-step" id="step1">
+      <div class="setup-step-title">Your <span>Capital</span></div>
+      <div class="setup-step-desc">Set your starting account balance and targets.</div>
+      <div class="s-field">
+        <label>Starting Capital ($)</label>
+        <input type="number" id="su_capital" placeholder="e.g. 1000" min="1">
+      </div>
+      <div class="s-row">
+        <div class="s-field">
+          <label>Account Currency</label>
+          <select id="su_currency">
+            <option value="USD">USD $</option>
+            <option value="EUR">EUR €</option>
+            <option value="GBP">GBP £</option>
+            <option value="ZAR">ZAR R</option>
+            <option value="AUD">AUD A$</option>
+          </select>
+        </div>
+        <div class="s-field">
+          <label>Broker / Platform</label>
+          <input type="text" id="su_broker" placeholder="e.g. Exness">
+        </div>
+      </div>
+      <div class="s-row">
+        <div class="s-field">
+          <label>Monthly Target (%)</label>
+          <input type="number" id="su_monthly_target" placeholder="e.g. 10" min="0.1" step="0.1">
+        </div>
+        <div class="s-field">
+          <label>Max Daily Risk (%)</label>
+          <input type="number" id="su_max_risk" placeholder="e.g. 3" min="0.1" step="0.1">
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 2: Goals -->
+    <div class="setup-step" id="step2">
+      <div class="setup-step-title">Your <span>Goals</span></div>
+      <div class="setup-step-desc">What are you trading for? This helps track your progress.</div>
+      <div class="s-field">
+        <label>Income Goal ($) — Monthly</label>
+        <input type="number" id="su_income_goal" placeholder="e.g. 500" min="0">
+      </div>
+      <div class="s-field">
+        <label>Account Growth Goal ($)</label>
+        <input type="number" id="su_growth_goal" placeholder="e.g. 5000" min="0">
+      </div>
+      <div class="s-field">
+        <label>Why I Trade</label>
+        <div class="goal-chips" id="goalChips">
+          <div class="goal-chip" data-v="Full-time income">Full-time income</div>
+          <div class="goal-chip" data-v="Side income">Side income</div>
+          <div class="goal-chip" data-v="Financial freedom">Financial freedom</div>
+          <div class="goal-chip" data-v="Fund lifestyle">Fund lifestyle</div>
+          <div class="goal-chip" data-v="Grow savings">Grow savings</div>
+          <div class="goal-chip" data-v="Prop firm challenge">Prop firm challenge</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Step 3: Done -->
+    <div class="setup-step" id="step3">
+      <div class="setup-step-title">You're <span>Ready</span> 🎯</div>
+      <div class="setup-step-desc">Your SAGE V2 Journal is configured. You can always update your profile later.</div>
+      <div class="s-field">
+        <label>Quick Note to Yourself</label>
+        <textarea id="su_motto" placeholder="e.g. Stick to the plan. No revenge trades."></textarea>
+      </div>
+      <div class="alert-box info" style="margin-top:0">
+        💡 Tip: Connect your MT5 bridge on the Sync tab for automatic trade tracking. Or add trades manually anytime.
+      </div>
+    </div>
+
+    <div class="setup-nav">
+      <button class="btn outline" id="setupBack" onclick="setupNav(-1)" style="display:none">← Back</button>
+      <button class="btn" id="setupNext" onclick="setupNav(1)">Continue →</button>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════ -->
+<!--  MAIN APP                                       -->
+<!-- ═══════════════════════════════════════════════ -->
+<div id="app" class="hidden">
+
+  <!-- TOPBAR -->
+  <div class="topbar">
+    <div class="topbar-logo">SAGE <span>V2</span></div>
+    <div class="topbar-center">
+      <div class="nav-tabs">
+        <div class="nav-tab active" onclick="switchTab('dashboard')">Dashboard</div>
+        <div class="nav-tab" onclick="switchTab('trades')">Trades</div>
+        <div class="nav-tab" onclick="switchTab('analytics')">Analytics</div>
+        <div class="nav-tab" onclick="switchTab('profile')">Profile</div>
+        <div class="nav-tab" onclick="switchTab('sync')">MT5 Sync</div>
+      </div>
+    </div>
+    <div class="topbar-right">
+      <div class="sync-pill">
+        <div class="sync-dot" id="syncDot"></div>
+        <span id="syncLabel">OFFLINE</span>
+      </div>
+      <button class="btn outline sm" onclick="switchUser()" title="Switch Profile">⇄</button>
+      <div class="profile-chip" onclick="switchTab('profile')">
+        <div class="profile-avatar" id="topAvatar">🦅</div>
+        <span class="profile-name" id="topName">Trader</span>
+      </div>
+      <button class="btn sm" onclick="openAddModal()">+ Trade</button>
+    </div>
+  </div>
+
+  <!-- SCROLL AREA -->
+  <div class="main-scroll">
+
+    <!-- ── DASHBOARD ── -->
+    <div class="panel active" id="panel-dashboard">
+      <div class="dash-hero">
+        <div class="dash-hero-top">
+          <div>
+            <div class="dash-greeting">Good day, <span id="heroName">Trader</span> <span id="heroAvatar"></span></div>
+            <div class="dash-date" id="heroDate"></div>
+          </div>
+          <div class="capital-display">
+            <div class="capital-label">Current Capital</div>
+            <div class="capital-value" id="heroCapital">$0.00</div>
+            <div class="capital-change" id="heroChange">+$0.00 (0%)</div>
+          </div>
+        </div>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-card"><div class="stat-label">Total P&L</div><div class="stat-value pu" id="sTotalPnl">$0.00</div><div class="stat-sub" id="sTotalTrades">0 trades</div></div>
+        <div class="stat-card"><div class="stat-label">Win Rate</div><div class="stat-value up" id="sWinRate">0%</div><div class="stat-sub" id="sWL">0W / 0L</div></div>
+        <div class="stat-card"><div class="stat-label">Best Trade</div><div class="stat-value up" id="sBest">$0.00</div><div class="stat-sub">single trade</div></div>
+        <div class="stat-card"><div class="stat-label">Worst Trade</div><div class="stat-value dn" id="sWorst">$0.00</div><div class="stat-sub">single trade</div></div>
+        <div class="stat-card"><div class="stat-label">Avg R:R</div><div class="stat-value pu" id="sAvgRR">0.00</div><div class="stat-sub">risk/reward</div></div>
+        <div class="stat-card"><div class="stat-label">Open Trades</div><div class="stat-value pu" id="sOpen">0</div><div class="stat-sub">live positions</div></div>
+        <div class="stat-card"><div class="stat-label">This Month</div><div class="stat-value pu" id="sMonthPnl">$0.00</div><div class="stat-sub" id="sMonthTrades">0 trades</div></div>
+        <div class="stat-card"><div class="stat-label">Expectancy</div><div class="stat-value pu" id="sExpectancy">$0.00</div><div class="stat-sub">per trade avg</div></div>
+      </div>
+
+      <!-- Monthly Goal Progress -->
+      <div class="goal-card" id="goalCardWrap">
+        <div class="goal-card-top">
+          <div class="goal-title">📈 MONTHLY TARGET PROGRESS</div>
+          <div class="goal-pct" id="goalPct">0%</div>
+        </div>
+        <div class="goal-bar-track"><div class="goal-bar-fill" id="goalBarFill" style="width:0%"></div></div>
+        <div class="goal-meta">
+          <span id="goalCurrent">$0.00 earned</span>
+          <span id="goalTarget">Target: $0.00</span>
+        </div>
+      </div>
+
+      <!-- Daily P&L Chart -->
+      <div class="chart-card">
+        <div class="chart-header">
+          <div class="chart-title">📊 DAILY P&L — LAST 14 SESSIONS</div>
+        </div>
+        <div class="chart-bars" id="dashChart"></div>
+      </div>
+
+      <!-- Recent trades mini -->
+      <div style="margin-top:4px">
+        <div class="log-header">
+          <div class="log-title">Recent Trades</div>
+          <button class="btn outline sm" onclick="switchTab('trades')">View All →</button>
+        </div>
+        <div class="table-wrap" id="recentTradesWrap">
+          <div class="empty-state"><span class="icon">📋</span>No trades yet.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── TRADES ── -->
+    <div class="panel" id="panel-trades">
+      <div class="log-header">
+        <div class="log-title">Trade Log</div>
+        <div class="log-controls">
+          <select class="ctrl-input" id="filterStatus" onchange="renderTradeTable()" style="width:120px">
+            <option value="">All</option>
+            <option value="open">Open</option>
+            <option value="closed">Closed</option>
+          </select>
+          <input class="ctrl-input" type="text" placeholder="Search pair..." id="searchInput" oninput="renderTradeTable()" style="width:140px">
+          <button class="btn sm" onclick="openAddModal()">+ Add Trade</button>
+          <button class="btn outline sm" onclick="document.getElementById('importFile').click()">⬆ Import</button>
+          <input type="file" id="importFile" accept=".csv,.htm,.html" style="display:none" onchange="importCSV(event)">
+        </div>
+      </div>
+      <div class="table-wrap" id="tradeTableWrap">
+        <div class="empty-state"><span class="icon">📋</span>No trades yet. Add one or import an MT5 report.</div>
+      </div>
+    </div>
+
+    <!-- ── ANALYTICS ── -->
+    <div class="panel" id="panel-analytics">
+      <div style="margin-bottom:20px">
+        <div class="log-title" style="margin-bottom:16px">Analytics</div>
+        <div class="chart-card">
+          <div class="chart-title" style="margin-bottom:14px">📊 DAILY P&L HISTORY</div>
+          <div class="chart-bars" id="analyticsChart" style="height:130px"></div>
+        </div>
+      </div>
+      <div class="analytics-grid">
+        <div class="a-card">
+          <div class="a-card-title"><span class="dot"></span>Performance</div>
+          <div id="perfStats"><p style="color:var(--muted);font-family:Space Mono,monospace;font-size:12px">No data.</p></div>
+        </div>
+        <div class="a-card">
+          <div class="a-card-title"><span class="dot"></span>Pair Breakdown</div>
+          <div id="pairStats"><p style="color:var(--muted);font-family:Space Mono,monospace;font-size:12px">No data.</p></div>
+        </div>
+        <div class="a-card">
+          <div class="a-card-title"><span class="dot"></span>Direction Split</div>
+          <div id="dirStats"><p style="color:var(--muted);font-family:Space Mono,monospace;font-size:12px">No data.</p></div>
+        </div>
+        <div class="a-card">
+          <div class="a-card-title"><span class="dot"></span>Top Tags</div>
+          <div id="tagStats"><p style="color:var(--muted);font-family:Space Mono,monospace;font-size:12px">No data.</p></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── PROFILE ── -->
+    <div class="panel" id="panel-profile">
+      <div class="profile-hero">
+        <div class="profile-big-avatar" id="profileBigAvatar">🦅</div>
+        <div class="profile-info">
+          <h2 id="profileName">Trader <span>.</span></h2>
+          <p id="profileStyle">Style · Broker</p>
+          <div class="profile-tags" id="profileGoalTags"></div>
+        </div>
+      </div>
+      <div class="profile-grid">
+        <div class="p-edit-card">
+          <div class="p-edit-title">Personal Info</div>
+          <div class="p-field"><label>Name</label><input type="text" id="p_name" oninput="saveProfile()"></div>
+          <div class="p-field"><label>Trading Style</label>
+            <select id="p_style" onchange="saveProfile()">
+              <option value="Scalper">Scalper</option>
+              <option value="Day Trader">Day Trader</option>
+              <option value="Swing Trader">Swing Trader</option>
+              <option value="Position Trader">Position Trader</option>
+              <option value="News Trader">News Trader</option>
+            </select>
+          </div>
+          <div class="p-field"><label>Broker</label><input type="text" id="p_broker" oninput="saveProfile()"></div>
+          <div class="p-field"><label>My Motto / Rule</label><textarea id="p_motto" oninput="saveProfile()" rows="3"></textarea></div>
+        </div>
+        <div class="p-edit-card">
+          <div class="p-edit-title">Capital & Targets</div>
+          <div class="p-field"><label>Starting Capital ($)</label><input type="number" id="p_capital" oninput="saveProfile()"></div>
+          <div class="p-field"><label>Current Capital ($)</label><input type="number" id="p_current_capital" oninput="saveProfile()"></div>
+          <div class="p-row">
+            <div class="p-field"><label>Currency</label>
+              <select id="p_currency" onchange="saveProfile()">
+                <option value="USD">USD</option><option value="EUR">EUR</option>
+                <option value="GBP">GBP</option><option value="ZAR">ZAR</option><option value="AUD">AUD</option>
+              </select>
+            </div>
+            <div class="p-field"><label>Monthly Target %</label><input type="number" id="p_monthly_target" oninput="saveProfile()"></div>
+          </div>
+          <div class="p-row">
+            <div class="p-field"><label>Max Daily Risk %</label><input type="number" id="p_max_risk" oninput="saveProfile()"></div>
+            <div class="p-field"><label>Income Goal $/mo</label><input type="number" id="p_income_goal" oninput="saveProfile()"></div>
+          </div>
+          <div class="p-field"><label>Account Growth Goal ($)</label><input type="number" id="p_growth_goal" oninput="saveProfile()"></div>
+        </div>
+      </div>
+      <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap">
+        <button class="btn" onclick="saveProfile();alert('Profile saved!')">💾 Save Profile</button>
+        <button class="btn outline" onclick="if(confirm('Delete YOUR profile and all trades? This cannot be undone.')){if(activeUID){localStorage.removeItem(profileKey(activeUID));localStorage.removeItem(tradesKey(activeUID));clearSession();}location.reload();}">🗑 Reset All Data</button>
+      </div>
+    </div>
+
+    <!-- ── SYNC ── -->
+    <div class="panel" id="panel-sync">
+      <div class="log-title" style="margin-bottom:16px">MT5 Sync</div>
+      <div class="sync-grid">
+        <div class="sync-card">
+          <div class="sync-card-title"><span class="dot"></span>Python Bridge Setup</div>
+          <ul class="step-list">
+            <li><strong>Windows PC required</strong> — MT5 Python API is Windows-only</li>
+            <li>Install deps:<br><span class="code-pill">pip install MetaTrader5 flask flask-cors</span></li>
+            <li>Download <strong>sage_bridge.py</strong> (provided separately) and save anywhere</li>
+            <li>Open <strong>MT5 terminal</strong> and log in to your account</li>
+            <li>Run: <span class="code-pill">python sage_bridge.py</span></li>
+            <li>Come back here, enter bridge URL, click <strong>Connect</strong></li>
+          </ul>
+          <div class="alert-box warn">⚠️ MT5 must be open & logged in on the same PC as the Python bridge.</div>
+          <div class="alert-box info" style="margin-top:8px">📱 Mobile access: run bridge on PC, connect from phone via same WiFi using your PC's local IP e.g. http://192.168.1.x:5000</div>
+        </div>
+        <div class="sync-card">
+          <div class="sync-card-title"><span class="dot"></span>Bridge Connection</div>
+          <div class="p-field"><label>Bridge URL</label><input type="text" id="bridgeUrl" value="http://localhost:5000"></div>
+          <div class="p-field"><label>Poll Every</label>
+            <select id="pollInterval" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:8px;color:var(--text);font-size:14px;font-family:'Syne',sans-serif;font-weight:600;padding:10px 13px;outline:none;">
+              <option value="5000">5 seconds</option>
+              <option value="10000" selected>10 seconds</option>
+              <option value="30000">30 seconds</option>
+              <option value="60000">1 minute</option>
+            </select>
+          </div>
+          <div class="p-field"><label>Magic Number Filter (optional)</label><input type="text" id="magicFilter" placeholder="Leave blank for all"></div>
+          <div style="display:flex;gap:8px">
+            <button class="btn" style="flex:1" onclick="connectBridge()">⚡ Connect</button>
+            <button class="btn outline" onclick="disconnectBridge()">Disconnect</button>
+          </div>
+          <div class="alert-box ok" id="bridgeOk" style="display:none;margin-top:12px">✓ Connected — polling MT5 every <span id="pollRateLabel">10</span>s</div>
+          <div class="d-divider"></div>
+          <div class="sync-card-title" style="margin-bottom:10px">CSV Import</div>
+          <p style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);line-height:1.6;margin-bottom:10px">MT5 → Account History → Save as Detailed Report (.htm) then import here.</p>
+          <button class="btn outline" style="width:100%" onclick="document.getElementById('importFile').click()">⬆ Import MT5 Report</button>
+        </div>
+      </div>
+    </div>
+
+  </div><!-- /main-scroll -->
+
+  <!-- MOBILE NAV -->
+  <div class="mobile-nav">
+    <div class="mobile-nav-inner">
+      <div class="mnav-item active" onclick="switchTab('dashboard',this)"><div class="icon">🏠</div><div class="label">Home</div></div>
+      <div class="mnav-item" onclick="switchTab('trades',this)"><div class="icon">📋</div><div class="label">Trades</div></div>
+      <div class="mnav-item" onclick="switchTab('analytics',this)"><div class="icon">📊</div><div class="label">Analytics</div></div>
+      <div class="mnav-item" onclick="switchTab('profile',this)"><div class="icon">👤</div><div class="label">Profile</div></div>
+      <div class="mnav-item" onclick="switchTab('sync',this)"><div class="icon">🔗</div><div class="label">Sync</div></div>
+    </div>
+  </div>
+</div><!-- /app -->
+
+<!-- ADD TRADE MODAL -->
+<div class="modal-overlay" id="addModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeAddModal()">✕</button>
+    <div class="modal-title">Add <span>Trade</span></div>
+    <div class="m-row">
+      <div class="m-field"><label>Symbol</label><input type="text" id="m_pair" placeholder="EURUSD" style="text-transform:uppercase"></div>
+      <div class="m-field"><label>Direction</label><select id="m_dir"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+    </div>
+    <div class="m-row">
+      <div class="m-field"><label>Lot Size</label><input type="number" id="m_lots" placeholder="0.10" step="0.01"></div>
+      <div class="m-field"><label>Entry Price</label><input type="number" id="m_entry" placeholder="1.0850" step="0.00001"></div>
+    </div>
+    <div class="m-row">
+      <div class="m-field"><label>Stop Loss</label><input type="number" id="m_sl" placeholder="1.0800" step="0.00001"></div>
+      <div class="m-field"><label>Take Profit</label><input type="number" id="m_tp" placeholder="1.0950" step="0.00001"></div>
+    </div>
+    <div class="m-row">
+      <div class="m-field"><label>P&L ($)</label><input type="number" id="m_pnl" placeholder="Leave blank if open" step="0.01"></div>
+      <div class="m-field"><label>Status</label><select id="m_status"><option value="open">Open</option><option value="closed">Closed</option></select></div>
+    </div>
+    <div class="m-field"><label>Date / Time</label><input type="datetime-local" id="m_date"></div>
+    <div class="m-field"><label>Notes</label><textarea id="m_notes" placeholder="Setup, confluences, reasoning..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn outline" onclick="closeAddModal()">Cancel</button>
+      <button class="btn" onclick="saveTrade()">Save Trade</button>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT TRADE MODAL -->
+<div class="modal-overlay" id="editModal">
+  <div class="modal">
+    <button class="modal-close" onclick="closeEditModal()">✕</button>
+    <div class="modal-title">✏️ Edit <span>Trade</span></div>
+    <input type="hidden" id="e_id">
+    <div class="m-row">
+      <div class="m-field"><label>Symbol</label><input type="text" id="e_pair" style="text-transform:uppercase"></div>
+      <div class="m-field"><label>Direction</label><select id="e_dir"><option value="BUY">BUY</option><option value="SELL">SELL</option></select></div>
+    </div>
+    <div class="m-row">
+      <div class="m-field"><label>Lot Size</label><input type="number" id="e_lots" step="0.01"></div>
+      <div class="m-field"><label>Entry Price</label><input type="number" id="e_entry" step="0.00001"></div>
+    </div>
+    <div class="m-row">
+      <div class="m-field"><label>Stop Loss</label><input type="number" id="e_sl" step="0.00001"></div>
+      <div class="m-field"><label>Take Profit</label><input type="number" id="e_tp" step="0.00001"></div>
+    </div>
+    <div class="m-row">
+      <div class="m-field"><label>P&amp;L ($)</label><input type="number" id="e_pnl" step="0.01" placeholder="e.g. 45.00 or -20.00"></div>
+      <div class="m-field"><label>Status</label>
+        <select id="e_status">
+          <option value="open">Open</option>
+          <option value="closed">Closed</option>
+        </select>
+      </div>
+    </div>
+    <div class="m-field"><label>Date / Time</label><input type="datetime-local" id="e_date"></div>
+    <div class="m-field"><label>Notes</label><textarea id="e_notes" placeholder="Update your notes..."></textarea></div>
+    <div class="modal-footer">
+      <button class="btn outline" onclick="closeEditModal()">Cancel</button>
+      <button class="btn" style="background:linear-gradient(135deg,#00e5a0,#00b377)" onclick="updateTrade()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- TRADE DETAIL DRAWER -->
+<div class="drawer" id="tradeDrawer">
+  <button class="drawer-close" onclick="closeDrawer()">✕</button>
+  <div id="drawerInner"></div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════
+//  MULTI-PROFILE STATE
+//  Each user gets isolated storage: sage_profile_<uid>
+//  and sage_trades_<uid> — completely separate from others
+// ═══════════════════════════════════════════════════
+let profile = null;
+let trades  = [];
+let activeUID = null;   // currently logged-in user's uid
+let bridgeInterval = null;
+let currentTab = 'dashboard';
+
+// ── Storage helpers (namespaced per user) ────────────
+function profileKey(uid) { return 'sage_profile_' + uid; }
+function tradesKey(uid)  { return 'sage_trades_'  + uid; }
+
+function loadUserData(uid) {
+  profile = JSON.parse(localStorage.getItem(profileKey(uid)) || 'null');
+  trades  = JSON.parse(localStorage.getItem(tradesKey(uid))  || '[]');
+  activeUID = uid;
+}
+
+function persist() {
+  if (!activeUID) return;
+  localStorage.setItem(tradesKey(activeUID), JSON.stringify(trades));
+}
+
+function persistProfile() {
+  if (!activeUID) return;
+  localStorage.setItem(profileKey(activeUID), JSON.stringify(profile));
+}
+
+// Get all registered user UIDs
+function getAllUIDs() {
+  return Object.keys(localStorage)
+    .filter(k => k.startsWith('sage_profile_'))
+    .map(k => k.replace('sage_profile_', ''));
+}
+
+// Remember last logged-in user on THIS device
+function rememberSession(uid) { localStorage.setItem('sage_session', uid); }
+function getSession()         { return localStorage.getItem('sage_session'); }
+function clearSession()       { localStorage.removeItem('sage_session'); }
+
+// ── SETUP AVATARS ────────────────────────────────────
+const AVATARS = ['🦅','🐉','🦁','🐺','🦊','🐻','🦋','🌙','⚡','🔱','💎','🎯'];
+let selectedAvatar = '🦅';
+let selectedGoals  = [];
+let setupStep      = 0;
+
+function initSetup() {
+  const grid = document.getElementById('avatarGrid');
+  grid.innerHTML = AVATARS.map((a,i) =>
+    `<div class="avatar-opt${i===0?' sel':''}" onclick="pickAvatar(this,'${a}')">${a}</div>`
+  ).join('');
+
+  document.getElementById('goalChips').querySelectorAll('.goal-chip').forEach(c => {
+    c.onclick = () => {
+      c.classList.toggle('sel');
+      const v = c.dataset.v;
+      if (c.classList.contains('sel')) selectedGoals.push(v);
+      else selectedGoals = selectedGoals.filter(g => g !== v);
+    };
+  });
+
+  // Check if we have a remembered session on this device
+  const sessionUID = getSession();
+  if (sessionUID) {
+    const p = JSON.parse(localStorage.getItem(profileKey(sessionUID)) || 'null');
+    if (p) { loadUserData(sessionUID); launchApp(); return; }
+  }
+
+  // Show the landing screen (login or new profile)
+  showLanding();
+}
+
+function pickAvatar(el, emoji) {
+  document.querySelectorAll('.avatar-opt').forEach(a => a.classList.remove('sel'));
+  el.classList.add('sel');
+  selectedAvatar = emoji;
+}
+
+function setupNav(dir) {
+  const nextStep = setupStep + dir;
+  if (nextStep < 0) return;
+
+  if (dir === 1) {
+    if (setupStep === 0 && !document.getElementById('su_name').value.trim()) {
+      alert('Please enter your name.'); return;
+    }
+    if (setupStep === 1 && !document.getElementById('su_capital').value) {
+      alert('Please enter your starting capital.'); return;
+    }
+  }
+
+  if (nextStep > 3) { finishSetup(); return; }
+
+  document.getElementById('step' + setupStep).classList.remove('active');
+  document.getElementById('step' + nextStep).classList.add('active');
+  setupStep = nextStep;
+
+  // Update dots
+  for (let i = 0; i <= 3; i++) {
+    const d = document.getElementById('dot' + i);
+    d.classList.remove('active','done');
+    if (i === setupStep) d.classList.add('active');
+    else if (i < setupStep) d.classList.add('done');
+  }
+
+  document.getElementById('setupBack').style.display = setupStep > 0 ? 'block' : 'none';
+  document.getElementById('setupNext').textContent = setupStep === 3 ? '🚀 Launch Journal' : 'Continue →';
+}
+
+function finishSetup() {
+  // Generate a unique ID for this new user
+  const uid = 'u_' + Date.now() + '_' + Math.random().toString(36).slice(2,7);
+  const pin = document.getElementById('su_pin') ? document.getElementById('su_pin').value.trim() : '';
+  profile = {
+    uid,
+    name: document.getElementById('su_name').value.trim() || 'Trader',
+    avatar: selectedAvatar,
+    style: document.getElementById('su_style').value || 'Day Trader',
+    capital: parseFloat(document.getElementById('su_capital').value) || 0,
+    currentCapital: parseFloat(document.getElementById('su_capital').value) || 0,
+    currency: document.getElementById('su_currency').value || 'USD',
+    broker: document.getElementById('su_broker').value.trim() || '',
+    monthlyTarget: parseFloat(document.getElementById('su_monthly_target').value) || 10,
+    maxRisk: parseFloat(document.getElementById('su_max_risk').value) || 3,
+    incomeGoal: parseFloat(document.getElementById('su_income_goal').value) || 0,
+    growthGoal: parseFloat(document.getElementById('su_growth_goal').value) || 0,
+    goals: selectedGoals,
+    motto: document.getElementById('su_motto').value.trim() || '',
+    pin: pin || '',
+    created: new Date().toISOString(),
+  };
+  activeUID = uid;
+  trades = [];
+  localStorage.setItem(profileKey(uid), JSON.stringify(profile));
+  localStorage.setItem(tradesKey(uid), JSON.stringify([]));
+  rememberSession(uid);
+  launchApp();
+}
+
+// ═══════════════════════════════════════════════════
+//  APP LAUNCH
+// ═══════════════════════════════════════════════════
+function launchApp() {
+  document.getElementById('setupScreen').classList.add('hidden');
+  document.getElementById('app').classList.remove('hidden');
+  applyProfile();
+  updateStats();
+  renderTradeTable();
+  renderDashboard();
+}
+
+function applyProfile() {
+  if (!profile) return;
+  document.getElementById('topAvatar').textContent   = profile.avatar;
+  document.getElementById('topName').textContent     = profile.name.split(' ')[0];
+  document.getElementById('heroName').textContent    = profile.name.split(' ')[0];
+  document.getElementById('heroAvatar').textContent  = profile.avatar;
+  document.getElementById('profileBigAvatar').textContent = profile.avatar;
+  document.getElementById('profileName').innerHTML   = profile.name + ' <span>.</span>';
+  document.getElementById('profileStyle').textContent = (profile.style || '') + (profile.broker ? ' · ' + profile.broker : '');
+  document.getElementById('heroDate').textContent    = new Date().toLocaleDateString('en-GB',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
+
+  const tags = document.getElementById('profileGoalTags');
+  tags.innerHTML = (profile.goals||[]).map(g => `<div class="ptag">${g}</div>`).join('');
+
+  // Populate profile form
+  ['name','style','broker','motto','currency'].forEach(k => {
+    const el = document.getElementById('p_' + k);
+    if (el) el.value = profile[k] || '';
+  });
+  ['capital','currentCapital','monthlyTarget','maxRisk','incomeGoal','growthGoal'].forEach(k => {
+    const el = document.getElementById('p_' + k.replace(/([A-Z])/g, '_$1').toLowerCase().replace('_capital','_capital').replace('current_capital','current_capital'));
+    if (el) el.value = profile[k] || '';
+  });
+  // manual map for camelCase fields
+  const fm = {p_capital:'capital',p_current_capital:'currentCapital',p_monthly_target:'monthlyTarget',p_max_risk:'maxRisk',p_income_goal:'incomeGoal',p_growth_goal:'growthGoal'};
+  Object.entries(fm).forEach(([id,key]) => {
+    const el = document.getElementById(id);
+    if (el) el.value = profile[key] || '';
+  });
+}
+
+function saveProfile() {
+  if (!profile) return;
+  profile.name    = document.getElementById('p_name').value.trim() || profile.name;
+  profile.style   = document.getElementById('p_style').value;
+  profile.broker  = document.getElementById('p_broker').value.trim();
+  profile.motto   = document.getElementById('p_motto').value.trim();
+  profile.currency = document.getElementById('p_currency').value;
+  profile.capital  = parseFloat(document.getElementById('p_capital').value) || profile.capital;
+  profile.currentCapital = parseFloat(document.getElementById('p_current_capital').value) || profile.currentCapital;
+  profile.monthlyTarget  = parseFloat(document.getElementById('p_monthly_target').value) || profile.monthlyTarget;
+  profile.maxRisk        = parseFloat(document.getElementById('p_max_risk').value) || profile.maxRisk;
+  profile.incomeGoal     = parseFloat(document.getElementById('p_income_goal').value) || profile.incomeGoal;
+  profile.growthGoal     = parseFloat(document.getElementById('p_growth_goal').value) || profile.growthGoal;
+  persistProfile();
+  applyProfile();
+  updateStats();
+}
+
+// ═══════════════════════════════════════════════════
+//  TABS
+// ═══════════════════════════════════════════════════
+function switchTab(tab, mnavEl) {
+  currentTab = tab;
+  document.querySelectorAll('.nav-tab').forEach((t,i) => {
+    const names = ['dashboard','trades','analytics','profile','sync'];
+    t.classList.toggle('active', names[i] === tab);
+  });
+  document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+  document.getElementById('panel-' + tab).classList.add('active');
+
+  if (mnavEl) {
+    document.querySelectorAll('.mnav-item').forEach(m => m.classList.remove('active'));
+    mnavEl.classList.add('active');
+  }
+
+  if (tab === 'analytics') renderAnalytics();
+  if (tab === 'dashboard') renderDashboard();
+}
+
+// ═══════════════════════════════════════════════════
+//  STATS & DASHBOARD
+// ═══════════════════════════════════════════════════
+function updateStats() {
+  const closed = trades.filter(t => t.status === 'closed' && t.pnl != null);
+  const open   = trades.filter(t => t.status === 'open');
+  const totalPnl = closed.reduce((s,t) => s + t.pnl, 0);
+  const wins   = closed.filter(t => t.pnl > 0);
+  const losses = closed.filter(t => t.pnl < 0);
+  const wr     = closed.length ? Math.round(wins.length / closed.length * 100) : 0;
+  const best   = closed.length ? Math.max(...closed.map(t => t.pnl)) : 0;
+  const worst  = closed.length ? Math.min(...closed.map(t => t.pnl)) : 0;
+  const exp    = closed.length ? (totalPnl / closed.length) : 0;
+
+  const rrs = closed.filter(t => t.sl && t.tp && t.entry).map(t => {
+    const r = Math.abs(t.entry - t.sl), rw = Math.abs(t.tp - t.entry);
+    return r > 0 ? rw / r : null;
+  }).filter(Boolean);
+  const avgRR = rrs.length ? (rrs.reduce((a,b) => a+b,0)/rrs.length).toFixed(2) : '0.00';
+
+  // This month
+  const now = new Date();
+  const monthTrades = closed.filter(t => {
+    const d = new Date(t.date);
+    return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear();
+  });
+  const monthPnl = monthTrades.reduce((s,t) => s+t.pnl, 0);
+
+  setText('sTotalPnl',   fmt(totalPnl, true));
+  setText('sTotalTrades', closed.length + ' closed trades');
+  setText('sWinRate',    wr + '%');
+  setText('sWL',         wins.length + 'W / ' + losses.length + 'L');
+  setText('sBest',       '+$' + best.toFixed(2));
+  setText('sWorst',      '-$' + Math.abs(worst).toFixed(2));
+  setText('sAvgRR',      avgRR);
+  setText('sOpen',       open.length);
+  setText('sMonthPnl',   fmt(monthPnl, true));
+  setText('sMonthTrades', monthTrades.length + ' trades');
+  setText('sExpectancy', fmt(exp, true));
+
+  // Color total pnl
+  const pnlEl = document.getElementById('sTotalPnl');
+  if (pnlEl) { pnlEl.className = 'stat-value ' + (totalPnl >= 0 ? 'up' : 'dn'); }
+
+  // Capital
+  const startCap = profile ? profile.capital : 0;
+  const currentCap = startCap + totalPnl;
+  const capChange = totalPnl;
+  const capChangePct = startCap > 0 ? (totalPnl / startCap * 100).toFixed(2) : 0;
+  setText('heroCapital', '$' + currentCap.toFixed(2));
+  const chEl = document.getElementById('heroChange');
+  if (chEl) {
+    chEl.textContent = (capChange >= 0 ? '+' : '') + '$' + capChange.toFixed(2) + ' (' + capChangePct + '%)';
+    chEl.className = 'capital-change ' + (capChange >= 0 ? 'up' : 'down');
+  }
+
+  // Monthly goal progress
+  const target = profile ? (profile.capital * (profile.monthlyTarget / 100)) : 0;
+  const pct = target > 0 ? Math.min(100, Math.round(monthPnl / target * 100)) : 0;
+  setText('goalPct', pct + '%');
+  setText('goalCurrent', fmt(monthPnl, true) + ' earned');
+  setText('goalTarget', 'Target: $' + target.toFixed(2));
+  const fill = document.getElementById('goalBarFill');
+  if (fill) fill.style.width = pct + '%';
+}
+
+function renderDashboard() {
+  // Chart
+  renderPnlChart('dashChart', 100);
+  // Recent trades
+  const recent = [...trades].sort((a,b) => new Date(b.date)-new Date(a.date)).slice(0,5);
+  const wrap = document.getElementById('recentTradesWrap');
+  if (!recent.length) { wrap.innerHTML = '<div class="empty-state"><span class="icon">📋</span>No trades yet.</div>'; return; }
+  wrap.innerHTML = buildTable(recent);
+}
+
+function renderPnlChart(containerId, height) {
+  const closed = trades.filter(t => t.status === 'closed' && t.pnl != null);
+  const days = {};
+  closed.forEach(t => {
+    const d = new Date(t.date).toLocaleDateString('en-GB',{day:'2-digit',month:'short'});
+    days[d] = (days[d]||0) + t.pnl;
+  });
+  const keys = Object.keys(days).slice(-14);
+  const maxAbs = Math.max(...keys.map(k => Math.abs(days[k])), 1);
+  const el = document.getElementById(containerId);
+  if (!el) return;
+  if (!keys.length) { el.innerHTML = '<p style="color:var(--muted);font-family:Space Mono,monospace;font-size:11px;margin:auto">No closed trades yet.</p>'; return; }
+  el.innerHTML = keys.map(d => {
+    const v = days[d];
+    const h = Math.max(4, Math.round((Math.abs(v) / maxAbs) * (height||100)));
+    return `<div class="cbar-wrap"><div class="cbar ${v>=0?'pos':'neg'}" style="height:${h}px" title="${d}: ${fmt(v,true)}"></div><div class="cbar-label">${d.split(' ')[0]}</div></div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════════════
+//  TRADE TABLE
+// ═══════════════════════════════════════════════════
+function buildTable(list) {
+  if (!list.length) return '<div class="empty-state"><span class="icon">📋</span>No trades match.</div>';
+  return `<table><thead><tr>
+    <th>#</th><th>Date</th><th>Pair</th><th>Dir</th><th>Lots</th><th>Entry</th><th>SL</th><th>TP</th><th>P&L</th><th>Status</th>
+  </tr></thead><tbody>${list.map((t,i) => `
+    <tr onclick="openDrawer('${t.id}')">
+      <td class="mono">${list.length - i}</td>
+      <td class="mono">${fmtDate(t.date)}</td>
+      <td><span class="pair-badge">${t.pair}</span></td>
+      <td><span class="dir-badge ${t.dir.toLowerCase()}">${t.dir}</span></td>
+      <td class="mono">${t.lots}</td>
+      <td class="mono">${t.entry||'—'}</td>
+      <td class="mono">${t.sl||'—'}</td>
+      <td class="mono">${t.tp||'—'}</td>
+      <td class="${t.pnl>0?'pnl-pos':t.pnl<0?'pnl-neg':'pnl-zero'}">${t.pnl!=null?fmt(t.pnl,true):'—'}</td>
+      <td><span class="status-badge ${t.status==='open'?(t.source==='bridge'?'live':'open'):'closed'}">${t.status==='open'?(t.source==='bridge'?'LIVE':'OPEN'):'CLOSED'}</span></td>
+    </tr>`).join('')}</tbody></table>`;
+}
+
+function renderTradeTable() {
+  const search = (document.getElementById('searchInput')?.value||'').toLowerCase();
+  const fs = document.getElementById('filterStatus')?.value || '';
+  let filtered = trades.filter(t => t.pair.toLowerCase().includes(search) && (!fs || t.status === fs))
+    .sort((a,b) => new Date(b.date)-new Date(a.date));
+  document.getElementById('tradeTableWrap').innerHTML = buildTable(filtered);
+}
+
+// ═══════════════════════════════════════════════════
+//  ANALYTICS
+// ═══════════════════════════════════════════════════
+function renderAnalytics() {
+  renderPnlChart('analyticsChart', 120);
+  const closed = trades.filter(t => t.status==='closed' && t.pnl!=null);
+
+  // Performance
+  if (closed.length) {
+    const wins = closed.filter(t=>t.pnl>0), losses = closed.filter(t=>t.pnl<0);
+    const totalPnl = closed.reduce((s,t)=>s+t.pnl,0);
+    const avgW = wins.length ? (wins.reduce((s,t)=>s+t.pnl,0)/wins.length).toFixed(2) : '0.00';
+    const avgL = losses.length ? (losses.reduce((s,t)=>s+t.pnl,0)/losses.length).toFixed(2) : '0.00';
+    const exp = (totalPnl/closed.length).toFixed(2);
+    const profFactor = losses.length && wins.reduce((s,t)=>s+t.pnl,0) > 0
+      ? (wins.reduce((s,t)=>s+t.pnl,0) / Math.abs(losses.reduce((s,t)=>s+t.pnl,0))).toFixed(2) : '—';
+    document.getElementById('perfStats').innerHTML = [
+      ['Total Trades', closed.length],
+      ['Win Rate', Math.round(wins.length/closed.length*100) + '%'],
+      ['Avg Win', '+$' + avgW],
+      ['Avg Loss', '$' + avgL],
+      ['Expectancy', fmt(parseFloat(exp),true)],
+      ['Profit Factor', profFactor],
+    ].map(([l,v]) => `<div class="a-row"><span class="a-row-label">${l}</span><span class="a-row-val">${v}</span></div>`).join('');
+  }
+
+  // Pairs
+  const pairs = {};
+  closed.forEach(t => { pairs[t.pair] = pairs[t.pair]||{n:0,pnl:0}; pairs[t.pair].n++; pairs[t.pair].pnl+=t.pnl; });
+  document.getElementById('pairStats').innerHTML = Object.entries(pairs).sort((a,b)=>b[1].n-a[1].n).slice(0,6)
+    .map(([p,v]) => `<div class="a-row"><span class="pair-badge" style="font-size:10px">${p}</span><span class="a-row-val" style="color:${v.pnl>=0?'var(--green)':'var(--accent2)'}">${fmt(v.pnl,true)} · ${v.n}T</span></div>`).join('')
+    || '<p style="color:var(--muted);font-family:Space Mono,monospace;font-size:12px">No data.</p>';
+
+  // Direction
+  const buys = closed.filter(t=>t.dir==='BUY'), sells = closed.filter(t=>t.dir==='SELL');
+  const buyPnl = buys.reduce((s,t)=>s+t.pnl,0), sellPnl = sells.reduce((s,t)=>s+t.pnl,0);
+  document.getElementById('dirStats').innerHTML = [
+    ['BUY Trades', buys.length + ' trades'],
+    ['BUY P&L', fmt(buyPnl,true)],
+    ['SELL Trades', sells.length + ' trades'],
+    ['SELL P&L', fmt(sellPnl,true)],
+  ].map(([l,v]) => `<div class="a-row"><span class="a-row-label">${l}</span><span class="a-row-val">${v}</span></div>`).join('');
+
+  // Tags
+  const tagMap = {};
+  trades.forEach(t => (t.tags||[]).forEach(tag => { tagMap[tag]=(tagMap[tag]||0)+1; }));
+  document.getElementById('tagStats').innerHTML = Object.entries(tagMap).sort((a,b)=>b[1]-a[1]).slice(0,8)
+    .map(([tag,n]) => `<div class="a-row"><span class="a-row-label">${tag}</span><span class="a-row-val" style="color:var(--accent)">${n}x</span></div>`).join('')
+    || '<p style="color:var(--muted);font-family:Space Mono,monospace;font-size:12px">No tags yet.</p>';
+}
+
+// ═══════════════════════════════════════════════════
+//  ADD TRADE
+// ═══════════════════════════════════════════════════
+function openAddModal() {
+  document.getElementById('m_date').value = new Date().toISOString().slice(0,16);
+  document.getElementById('addModal').classList.add('open');
+}
+function closeAddModal() { document.getElementById('addModal').classList.remove('open'); }
+
+function saveTrade() {
+  const pair = document.getElementById('m_pair').value.trim().toUpperCase();
+  if (!pair) { alert('Please enter a symbol.'); return; }
+  const pnlRaw = document.getElementById('m_pnl').value;
+  const t = {
+    id: 'T' + Date.now() + Math.random().toString(36).slice(2,5),
+    pair, dir: document.getElementById('m_dir').value,
+    lots: parseFloat(document.getElementById('m_lots').value)||0,
+    entry: parseFloat(document.getElementById('m_entry').value)||null,
+    sl: parseFloat(document.getElementById('m_sl').value)||null,
+    tp: parseFloat(document.getElementById('m_tp').value)||null,
+    pnl: pnlRaw !== '' ? parseFloat(pnlRaw) : null,
+    status: document.getElementById('m_status').value,
+    date: document.getElementById('m_date').value || new Date().toISOString(),
+    notes: document.getElementById('m_notes').value,
+    tags: [], emotion: null, source: 'manual'
+  };
+  trades.unshift(t);
+  persist(); refresh();
+  closeAddModal();
+  ['m_pair','m_lots','m_entry','m_sl','m_tp','m_pnl','m_notes'].forEach(id => { const el = document.getElementById(id); if(el) el.value=''; });
+}
+
+// ═══════════════════════════════════════════════════
+//  DRAWER
+// ═══════════════════════════════════════════════════
+function openDrawer(id) {
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+  const rr = t.sl && t.tp && t.entry
+    ? (Math.abs(t.tp - t.entry) / Math.abs(t.entry - t.sl)).toFixed(2) : '—';
+  document.getElementById('drawerInner').innerHTML = `
+    <div class="drawer-title">${t.pair} <span class="dir-badge ${t.dir.toLowerCase()}" style="font-size:12px;margin-left:6px">${t.dir}</span></div>
+    <div class="drawer-sub">${fmtDate(t.date)} · ${t.source||'manual'}</div>
+    ${[['Lots',t.lots],['Entry',t.entry||'—'],['Stop Loss',t.sl||'—'],['Take Profit',t.tp||'—'],['R:R',rr],['P&L',t.pnl!=null?fmt(t.pnl,true):'—']].map(([l,v],i) =>
+      `<div class="d-row"><span class="d-label">${l}</span><span class="d-val" style="${i===4?'color:var(--accent)':i===5?(t.pnl>0?'color:var(--green)':t.pnl<0?'color:var(--accent2)':''):'color:var(--text2)'}">${v}</span></div>`
+    ).join('')}
+    <div class="d-row"><span class="d-label">Status</span><span class="status-badge ${t.status==='open'?'open':'closed'}">${t.status.toUpperCase()}</span></div>
+    <div class="d-divider"></div>
+    <div class="d-label" style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1px;text-transform:uppercase;margin-bottom:8px">Tags</div>
+    <div class="tag-wrap">${['Breakout','Trend','Reversal','News','Scalp','Swing','FOMO','Planned','Structure','OB','FVG','Liquidity'].map(tag =>
+      `<div class="dtag${(t.tags||[]).includes(tag)?' on':''}" onclick="toggleTag('${id}','${tag}',this)">${tag}</div>`).join('')}</div>
+    <div class="d-label" style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);letter-spacing:1px;text-transform:uppercase;margin-top:14px;margin-bottom:8px">Emotion</div>
+    <div class="emo-row">${['😰','😐','😊','🔥','😤'].map(e =>
+      `<div class="emo-btn${t.emotion===e?' on':''}" onclick="setEmo('${id}','${e}',this)">${e}</div>`).join('')}</div>
+    <span class="d-note-label">Notes</span>
+    <textarea class="d-textarea" id="dNote" onblur="saveNote('${id}')" placeholder="What was your reasoning? What did you learn?">${t.notes||''}</textarea>
+    <div class="d-divider"></div>
+    <div style="display:flex;gap:8px;margin-top:4px">
+      <button class="btn" style="flex:1;font-size:12px;background:linear-gradient(135deg,#00e5a0,#00b377)" onclick="openEditModal('${id}')">✏️ Edit</button>
+      <button class="btn danger" style="font-size:12px" onclick="delTrade('${id}')">🗑 Delete</button>
+    </div>`;
+  document.getElementById('tradeDrawer').classList.add('open');
+}
+
+function closeDrawer() { document.getElementById('tradeDrawer').classList.remove('open'); }
+
+function toggleTag(id, tag, el) {
+  const t = trades.find(x => x.id===id); if (!t) return;
+  if (!t.tags) t.tags = [];
+  const i = t.tags.indexOf(tag);
+  if (i===-1) { t.tags.push(tag); el.classList.add('on'); }
+  else { t.tags.splice(i,1); el.classList.remove('on'); }
+  persist();
+}
+
+function setEmo(id, emoji, el) {
+  const t = trades.find(x => x.id===id); if (!t) return;
+  t.emotion = emoji;
+  el.closest('.emo-row').querySelectorAll('.emo-btn').forEach(b => b.classList.remove('on'));
+  el.classList.add('on');
+  persist();
+}
+
+function saveNote(id) {
+  const t = trades.find(x => x.id===id); if (!t) return;
+  const el = document.getElementById('dNote'); if (!el) return;
+  t.notes = el.value; persist();
+}
+
+function delTrade(id) {
+  if (!confirm('Delete this trade?')) return;
+  trades = trades.filter(t => t.id!==id);
+  persist(); refresh(); closeDrawer();
+}
+
+// ═══════════════════════════════════════════════════
+//  CSV IMPORT
+// ═══════════════════════════════════════════════════
+function importCSV(event) {
+  const file = event.target.files[0]; if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const text = e.target.result; let imported = 0;
+    if (file.name.match(/\.htm/i)) {
+      const doc = new DOMParser().parseFromString(text,'text/html');
+      doc.querySelectorAll('tr').forEach(row => {
+        const c = Array.from(row.querySelectorAll('td')).map(x => x.textContent.trim());
+        if (c.length >= 8 && c[0].match(/\d{4}\.\d{2}\.\d{2}/)) {
+          const pnl = parseFloat(c[c.length-1]);
+          trades.unshift({ id:'T'+Date.now()+Math.random().toString(36).slice(2,5), pair:c[4]||'UNKNOWN',
+            dir:(c[3]||'').toUpperCase().includes('BUY')?'BUY':'SELL', lots:parseFloat(c[5])||0,
+            entry:parseFloat(c[6])||null, sl:null, tp:null, pnl:isNaN(pnl)?null:pnl,
+            status:'closed', date:c[0]||new Date().toISOString(), notes:'', tags:[], emotion:null, source:'mt5-import' });
+          imported++;
+        }
+      });
+    } else {
+      text.split('\n').slice(1).forEach(line => {
+        const c = line.split(',').map(s => s.trim().replace(/"/g,''));
+        if (c.length < 5) return;
+        trades.unshift({ id:'T'+Date.now()+Math.random().toString(36).slice(2,5), pair:c[2]||'UNKNOWN',
+          dir:(c[3]||'').toUpperCase().includes('BUY')?'BUY':'SELL', lots:parseFloat(c[4])||0,
+          entry:parseFloat(c[5])||null, sl:null, tp:null, pnl:parseFloat(c[c.length-1])||null,
+          status:'closed', date:c[0]||new Date().toISOString(), notes:'', tags:[], emotion:null, source:'csv-import' });
+        imported++;
+      });
+    }
+    if (imported) { persist(); refresh(); alert(`✓ Imported ${imported} trades!`); }
+    else alert('Could not parse. Use MT5 Detailed Report (.htm) or standard CSV.');
+  };
+  reader.readAsText(file);
+  event.target.value = '';
+}
+
+// ═══════════════════════════════════════════════════
+//  MT5 BRIDGE
+// ═══════════════════════════════════════════════════
+function connectBridge() {
+  const url = document.getElementById('bridgeUrl').value.trim();
+  const interval = parseInt(document.getElementById('pollInterval').value);
+  if (!url) { alert('Enter bridge URL.'); return; }
+  if (bridgeInterval) clearInterval(bridgeInterval);
+  pollBridge(url);
+  bridgeInterval = setInterval(() => pollBridge(url), interval);
+  document.getElementById('bridgeOk').style.display = 'block';
+  document.getElementById('pollRateLabel').textContent = interval/1000;
+}
+
+function disconnectBridge() {
+  if (bridgeInterval) clearInterval(bridgeInterval);
+  bridgeInterval = null;
+  setSync(false);
+  document.getElementById('bridgeOk').style.display = 'none';
+}
+
+async function pollBridge(url) {
+  try {
+    const magic = document.getElementById('magicFilter').value.trim();
+    const res = await fetch(magic ? `${url}/trades?magic=${magic}` : `${url}/trades`);
+    const data = await res.json();
+    setSync(true);
+    if (data.trades && Array.isArray(data.trades)) {
+      let changed = false;
+      data.trades.forEach(bt => {
+        const exists = trades.find(t => t.ticket == bt.ticket);
+        if (!exists) {
+          trades.unshift({ id:'T'+Date.now()+Math.random().toString(36).slice(2,5), ticket:bt.ticket,
+            pair:bt.symbol, dir:bt.type===0?'BUY':'SELL', lots:bt.volume, entry:bt.price_open,
+            sl:bt.sl||null, tp:bt.tp||null, pnl:bt.profit||null,
+            status:bt.time_close?'closed':'open', date:new Date(bt.time*1000).toISOString(),
+            notes:'', tags:[], emotion:null, source:'bridge' });
+          changed = true;
+        } else { exists.pnl = bt.profit; changed = true; }
+      });
+      if (changed) { persist(); refresh(); }
+    }
+  } catch { setSync(false); }
+}
+
+function setSync(live) {
+  document.getElementById('syncDot').className = 'sync-dot' + (live ? ' live' : '');
+  document.getElementById('syncLabel').textContent = live ? 'MT5 LIVE' : 'OFFLINE';
+}
+
+// ═══════════════════════════════════════════════════
+//  UTILS
+// ═══════════════════════════════════════════════════
+// persist() defined in STATE section above
+function refresh() { updateStats(); renderTradeTable(); if(currentTab==='dashboard') renderDashboard(); if(currentTab==='analytics') renderAnalytics(); }
+function setText(id, val) { const el=document.getElementById(id); if(el) el.textContent=val; }
+function fmt(n, signed=false) { const s = signed ? (n>=0?'+':'') : ''; return s+'$'+Math.abs(n).toFixed(2); }
+function fmtDate(d) { return d ? new Date(d).toLocaleString('en-GB',{day:'2-digit',month:'short',hour:'2-digit',minute:'2-digit'}) : '—'; }
+
+
+// ═══════════════════════════════════════════════════
+//  EDIT TRADE
+// ═══════════════════════════════════════════════════
+function openEditModal(id) {
+  const t = trades.find(x => x.id === id);
+  if (!t) return;
+  document.getElementById('e_id').value    = t.id;
+  document.getElementById('e_pair').value  = t.pair;
+  document.getElementById('e_dir').value   = t.dir;
+  document.getElementById('e_lots').value  = t.lots || '';
+  document.getElementById('e_entry').value = t.entry || '';
+  document.getElementById('e_sl').value    = t.sl || '';
+  document.getElementById('e_tp').value    = t.tp || '';
+  document.getElementById('e_pnl').value   = t.pnl != null ? t.pnl : '';
+  document.getElementById('e_status').value = t.status;
+  document.getElementById('e_date').value  = t.date ? t.date.slice(0,16) : '';
+  document.getElementById('e_notes').value = t.notes || '';
+  document.getElementById('editModal').classList.add('open');
+}
+
+function closeEditModal() {
+  document.getElementById('editModal').classList.remove('open');
+}
+
+function updateTrade() {
+  const id = document.getElementById('e_id').value;
+  const t  = trades.find(x => x.id === id);
+  if (!t) return;
+  const pnlRaw = document.getElementById('e_pnl').value;
+  t.pair   = document.getElementById('e_pair').value.trim().toUpperCase() || t.pair;
+  t.dir    = document.getElementById('e_dir').value;
+  t.lots   = parseFloat(document.getElementById('e_lots').value) || t.lots;
+  t.entry  = parseFloat(document.getElementById('e_entry').value) || null;
+  t.sl     = parseFloat(document.getElementById('e_sl').value) || null;
+  t.tp     = parseFloat(document.getElementById('e_tp').value) || null;
+  t.pnl    = pnlRaw !== '' ? parseFloat(pnlRaw) : null;
+  t.status = document.getElementById('e_status').value;
+  t.date   = document.getElementById('e_date').value || t.date;
+  t.notes  = document.getElementById('e_notes').value;
+  persist(); refresh();
+  closeEditModal();
+  closeDrawer();
+  // Re-open drawer with updated data
+  setTimeout(() => openDrawer(id), 100);
+}
+
+
+// ═══════════════════════════════════════════════════
+//  MULTI-PROFILE: LANDING SCREEN
+// ═══════════════════════════════════════════════════
+function showLanding() {
+  const uids = getAllUIDs();
+  const setupScreen = document.getElementById('setupScreen');
+
+  if (uids.length === 0) {
+    // No profiles at all — go straight to setup
+    setupScreen.classList.remove('hidden');
+    return;
+  }
+
+  // Show landing: list existing profiles + option to create new
+  setupScreen.classList.remove('hidden');
+  const box = setupScreen.querySelector('.setup-box');
+  box.innerHTML = `
+    <div class="setup-logo">SAGE <span>V2</span></div>
+    <div class="setup-sub" style="margin-bottom:24px">Select your profile</div>
+    <div id="profileList" style="display:flex;flex-direction:column;gap:10px;margin-bottom:20px">
+      ${uids.map(uid => {
+        const p = JSON.parse(localStorage.getItem(profileKey(uid)) || 'null');
+        if (!p) return '';
+        return `<div class="profile-card-btn" onclick="loginProfile('${uid}')" style="display:flex;align-items:center;gap:14px;background:var(--surface2);border:1px solid var(--border);border-radius:12px;padding:14px 16px;cursor:pointer;transition:border-color 0.2s;" onmouseover="this.style.borderColor='#b47fff'" onmouseout="this.style.borderColor='var(--border)'">
+          <div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#b47fff,#7c3aed);display:flex;align-items:center;justify-content:center;font-size:20px;flex-shrink:0">${p.avatar||'🦅'}</div>
+          <div style="flex:1">
+            <div style="font-weight:800;font-size:15px">${p.name}</div>
+            <div style="font-family:'Space Mono',monospace;font-size:10px;color:var(--muted2);margin-top:2px">${p.style||'Trader'} · ${p.broker||'No broker'} ${p.pin?'🔒':''}</div>
+          </div>
+          <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--accent)">→</div>
+        </div>`;
+      }).join('')}
+    </div>
+    <div id="pinEntry" style="display:none;margin-bottom:16px">
+      <div style="font-family:'Space Mono',monospace;font-size:11px;color:var(--muted2);margin-bottom:8px;letter-spacing:1px">ENTER PIN</div>
+      <input type="password" id="loginPin" maxlength="6" placeholder="••••••" style="width:100%;background:var(--surface2);border:1px solid var(--border);border-radius:10px;color:var(--text);font-size:20px;font-family:'Space Mono',monospace;font-weight:700;padding:12px 16px;outline:none;text-align:center;letter-spacing:6px;" oninput="if(this.value.length>=1)document.getElementById('pinConfirmBtn').style.display='block'">
+      <button id="pinConfirmBtn" style="display:none;width:100%;margin-top:10px" class="btn" onclick="confirmPin()">Unlock →</button>
+      <button class="btn outline" style="width:100%;margin-top:8px;font-size:12px" onclick="cancelPin()">← Back</button>
+    </div>
+    <button class="btn" style="width:100%" onclick="showNewProfileSetup()">+ Create New Profile</button>
+  `;
+}
+
+let pendingLoginUID = null;
+
+function loginProfile(uid) {
+  const p = JSON.parse(localStorage.getItem(profileKey(uid)) || 'null');
+  if (!p) return;
+  if (p.pin) {
+    pendingLoginUID = uid;
+    document.getElementById('pinEntry').style.display = 'block';
+    document.getElementById('profileList').style.display = 'none';
+    document.getElementById('loginPin').focus();
+  } else {
+    loadUserData(uid);
+    rememberSession(uid);
+    launchApp();
+  }
+}
+
+function confirmPin() {
+  const entered = document.getElementById('loginPin').value;
+  const p = JSON.parse(localStorage.getItem(profileKey(pendingLoginUID)) || 'null');
+  if (!p) return;
+  if (entered === p.pin) {
+    loadUserData(pendingLoginUID);
+    rememberSession(pendingLoginUID);
+    launchApp();
+  } else {
+    document.getElementById('loginPin').style.borderColor = '#ff4d6d';
+    document.getElementById('loginPin').value = '';
+    setTimeout(() => { document.getElementById('loginPin').style.borderColor = 'var(--border)'; }, 1000);
+  }
+}
+
+function cancelPin() {
+  pendingLoginUID = null;
+  document.getElementById('pinEntry').style.display = 'none';
+  document.getElementById('profileList').style.display = 'flex';
+  document.getElementById('profileList').style.flexDirection = 'column';
+}
+
+function showNewProfileSetup() {
+  clearSession();
+  location.reload();
+}
+
+function switchUser() {
+  clearSession();
+  location.reload();
+}
+
+// ── BOOT ─────────────────────────────────────────────
+initSetup();
+</script>
+</body>
+</html>
